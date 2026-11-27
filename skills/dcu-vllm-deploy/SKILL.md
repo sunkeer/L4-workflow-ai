@@ -8,7 +8,7 @@
 | 输入            | 必需 | 说明                                                                       |
 | ------------- | -- | ------------------------------------------------------------------------ |
 | 模型名称          | ✅  | 短名（如 `MinerU2.5-Pro`，自动搜索 ModelScope）或完整 id（如 `OpenGVLab/MinerU2.5-Pro`） |
-| DCU 节点访问方式    | ✅  | SSH 命令（如 `ssh -p 11360 root@ssh.zzai.scnet.cn`）或已有的 remote_ssh 辅助脚本      |
+| DCU 节点访问方式    | ✅  | SSH 命令（如 `ssh -p 11360 root@<ssh-host>`）或已有的 remote_ssh 辅助脚本      |
 | 服务端口          | 可选 | 默认 8000                                                                  |
 | 部署 dtype / TP | 可选 | 默认 bf16（BW1000 无 FP8 单元）、TP=1；第 1 步计算会给推荐值                               |
 
