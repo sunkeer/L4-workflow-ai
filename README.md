@@ -38,7 +38,13 @@ python3 skills/dcu-vllm-deploy/scripts/plan_deployment.py --model <模型目录>
 
 ---
 
-## Skill 索引（16 个）
+## Skill 索引（17 个）
+
+### 0. 远程运行与镜像交付
+
+| Skill | 解决什么问题 | 触发场景 | 入口 |
+|---|---|---|---|
+| [dcu-remote-ops](skills/dcu-remote-ops/SKILL.md) | 密码登录 SSH 远程干活：探活→执行→传文件→容器内起服务→commit 固化补丁→save 与 tar 校验→换机验收 | 「连不上这台机器」「远程跑个命令」「把改好的容器打成镜像」「换台机器复现不了」「tar 里到底有没有补丁」 | `SKILL.md` + `scripts/rsh.py`、`put.py`、`get.py`、`probe_node.sh`、`verify_tar.py` + 2 份 reference |
 
 ### A. DCU 推理服务
 
@@ -93,6 +99,8 @@ python3 skills/dcu-vllm-deploy/scripts/plan_deployment.py --model <模型目录>
 **新模型上 DCU，从零到可交付**
 
 ```
+dcu-remote-ops            连上机器 → probe_node.sh 体检 → 缺什么补什么
+      ↓
 dtk-ai-package-search     装对版本
       ↓
 dcu-vllm-deploy           算显存 → 下载 → 起服务 → 验收
@@ -105,6 +113,10 @@ dcu-vllm-decode-roofline  压 TPOT / 抬 Cmax
       ↓
 feishu-doc-write          结论归档
 ```
+
+**换机器复现调好的服务**：`dcu-remote-ops` 走完整条链 —— 容器里验证补丁生效 →
+清理可写层 → `docker commit` → `docker save` → `verify_tar.py --grep` 证明补丁在最后一层 →
+传 tar → `docker load` → 起服务 → 真实请求验收。**直接 `docker save` 会丢光容器里的修改。**
 
 **训练栈重建**：`dcu-ms-swift-train-env` → `dcu-bitsandbytes-build`（QLoRA 需要时）
 
@@ -121,6 +133,7 @@ L4-workflow-ai/
 ├── README.md                  # 本文件：索引 + 快速开始 + 组合用法
 ├── tools-explain.md           # 每个 skill 的详细说明：作用 / 上线时间 / 复用 / 坑点
 └── skills/
+    ├── dcu-remote-ops/                # 远程执行 + 镜像交付：5 个脚本 + 2 份 reference
     ├── dcu-vllm-deploy/               # 部署主流程 + 6 个脚本 + 3 份 reference
     ├── dcu-vllm-backend-triage/       # attention 后端体检
     ├── vllm-pooling-model-adapter/    # pooling runner 适配模板

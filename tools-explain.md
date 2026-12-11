@@ -468,13 +468,56 @@ WXML / WXSS / WXS、自定义组件、微信 API、云开发、生命周期与�
 
 ---
 
-## 目录结构（16 个 skill）
+## 上线工具十七：dcu-remote-ops（远程节点操作与镜像交付）
+
+### 工具作用
+把「在远程节点上干活」这件事标准化：探活 → 密码登录执行 → 传文件 → 容器内起服务 →
+`docker commit` 固化补丁 → `save` 与 tar 校验 → 换机 load 验收。解决两个反复出现的灾难：
+
+| 现象 | 根因 |
+| --- | --- |
+| 换机器后补丁「全没了」，镜像 tag 却一样 | `docker save` 只打包只读层，容器可写层的修改不在内 |
+| 远端 `command not found` 但脚本继续跑，故障延后暴露 | 命令字符串里的反引号/`$`/`--long-flag` 被多层 shell 吃掉；bash 单条失败不中断 |
+
+### 上线时间
+- **2026-12-11**（整理自 2026-10 公安厅多模态三模型验证 + qwen-tts 换机迁移现场；
+  `verify_tar.py` 已用 25GB / 45 层 commit 镜像与 34GB / 30 层原镜像实测，
+  并用构造的假 `docker save` tar 跑过正负例：命中即 exit 0，未命中 exit 1）
+
+### 复用方式
+```bash
+export RHOST=<INTERNAL_IP> RUSER=root RPASS='<password>'   # 凭据只走环境变量
+
+python scripts/rsh.py "hostname; nproc; free -g | head -2"
+bash scripts/probe_node.sh <container>          # 基线体检，[--] 项就是后续报错根因
+python scripts/put.py ./patch.py /data/patch.py
+python scripts/rsh.py "docker exec -d <c> bash /opt/fix/start.sh"
+
+# 镜像交付
+docker commit <c> <repo>:<tag>
+docker save -o /data/<n>.tar <repo>:<tag>
+python scripts/verify_tar.py /data/<n>.tar --grep "DCU PATCH" --grep "torchaudio"
+```
+
+### 关键坑
+- **`docker save` 不含可写层**：先 `commit` 再 `save`，顺序反了就是「镜像在、补丁没了」。
+- **commit 前清缓存**：`rm -rf /root/.cache/pip /tmp/torchinductor_root`，实测 1.11GB → 804MB。
+- **验镜像必须挂 `/opt/hyhal`**，否则 `librocm_smi64.so.2: cannot open` 是假故障。
+- **容器内 proxy 不 unset**，访问 `127.0.0.1` 会被代理拦成 503，看起来像服务挂了。
+- **`pkill` 不释放显存**，只能 `docker restart`。
+- **`/health` 200 ≠ 可服务**：多 stage 服务 stage 后起，必须再打真实请求。
+- **别用 `du -sh` 比两机权重目录**，会把「完全相同」误判成「权重不同」，比对单个文件字节数。
+
+---
+
+## 目录结构（17 个 skill）
 
 ```
 L4-workflow-ai/
 ├── README.md                        # 索引：分类表 + 快速开始 + 组合用法
 ├── tools-explain.md                 # 本文件：逐 skill 详细说明
 └── skills/
+    ├── dcu-remote-ops/              # SKILL.md + scripts/×5 + references/×2
     ├── dcu-vllm-deploy/             # SKILL.md + scripts/×6 + references/×3
     ├── dcu-vllm-backend-triage/     # SKILL.md + scripts/probe_attention_backends.py
     ├── vllm-pooling-model-adapter/  # SKILL.md + assets/×2 + scripts/×2
@@ -497,7 +540,7 @@ L4-workflow-ai/
 
 - 前五个 skill（feishu-doc-write、dcu-vllm-deploy、dtk-ai-package-search、
   vllm-pooling-model-adapter、dcu-vllm-backend-triage）是 2026-09 至 10 月的首批沉淀；
-  六到十六是 2026-09 至 11 月的第二批。
+  六到十七是 2026-09 至 12 月的第二批。
 - `dtk-ai-package-search` 的 `data/packages.json` 是**快照而非实时数据**，头部 `generated_at`
   即时效；与官网对不上时先跑 `refresh_index.py`，再跑 `gen_matrix.py` 同步版本矩阵。
 - 仓库内所有内网 IP、集群主机名、跳板机域名、代理凭据均已替换为
